@@ -1,6 +1,6 @@
 # Settlement Service
 
-A mock Settlement Service built using the **Actor Programming Model** with **Akka**, **Spring Boot**, and **Kubernetes** deployment support via **Skaffold**.
+A mock Settlement Service built using the **Actor Programming Model** with **Pekko** (Akka fork), **Spring Boot**, and **Kubernetes** deployment support via **Skaffold**.
 
 ## Architecture
 
@@ -18,8 +18,8 @@ A mock Settlement Service built using the **Actor Programming Model** with **Akk
 
 ### Technology Stack
 - **Spring Boot 3.2** - REST API framework
-- **Akka 2.9** - Actor system with cluster sharding
-- **Akka Persistence** - Event sourcing with MySQL
+- **Pekko 1.0** - Actor system with cluster sharding (Apache Akka fork)
+- **Pekko Persistence** - Event sourcing with MySQL
 - **MySQL 8.0** - Database for persistence and audit logs
 - **Gradle 8.5** - Build tool
 - **Docker** - Containerization
@@ -97,28 +97,20 @@ GET /api/v1/settlements/audit/context/{contextId}
 ### Prerequisites
 - Java 17+
 - Docker
-- Kubernetes (minikube or Docker Desktop)
+- [Kind](https://kind.sigs.k8s.io/) - Kubernetes in Docker
 - Skaffold
-
-### Running Locally
-
-1. Ensure your local MySQL is running and create the database:
-```bash
-mysql -u root -p < scripts/schema.sql
-```
-
-2. Build and run the application:
-```bash
-./gradlew bootRun
-```
 
 ### Running with Skaffold (Kubernetes)
 
-1. Start your local Kubernetes cluster:
+1. Start the Kind cluster using the setup script:
 ```bash
-minikube start
-# or use Docker Desktop Kubernetes
+./scripts/kind-setup.sh
 ```
+
+This creates a 3-node Kind cluster (`settlement-cluster`) with:
+- 1 control-plane node
+- 2 worker nodes
+- Port mappings for external access
 
 2. Deploy with Skaffold:
 ```bash
@@ -127,15 +119,20 @@ skaffold dev
 
 This will:
 - Build the Docker image
-- Deploy the Settlement Service (connects to your local MySQL)
-- Set up port forwarding to localhost:8080
+- Deploy the Settlement Service to Kind
+- Set up port forwarding to localhost:38081
+
+3. To stop and delete the cluster:
+```bash
+./scripts/kind-delete.sh
+```
 
 ### Testing the API
 
 ```bash
 # Add settlement items (need 5 to trigger settlement)
 for i in {1..5}; do
-  curl -X POST http://localhost:8080/api/v1/settlements/items \
+  curl -X POST http://localhost:38081/api/v1/settlements/items \
     -H "Content-Type: application/json" \
     -d '{
       "settlementMid": 123456789,
@@ -144,11 +141,11 @@ for i in {1..5}; do
     }'
 done
 
-# Get current bucket ID
-curl http://localhost:8080/api/v1/settlements/current-bucket
+# List all contexts
+curl http://localhost:38081/api/v1/settlements/contexts
 
-# Get context details
-curl http://localhost:8080/api/v1/settlements/contexts/{contextId}
+# Get context details (use contextId from list above)
+curl http://localhost:38081/api/v1/settlements/contexts/{contextId}
 ```
 
 ## Configuration
@@ -165,22 +162,23 @@ curl http://localhost:8080/api/v1/settlements/contexts/{contextId}
 | `AKKA_HOST` | Akka remoting hostname | 127.0.0.1 |
 | `AKKA_PORT` | Akka remoting port | 2551 |
 
-## Akka Features Used
+## Pekko Features Used
 
-- **Akka Typed Actors** - Type-safe actor programming
-- **Akka Cluster** - Distributed actor system
-- **Akka Cluster Sharding** - Automatic actor distribution
-- **Akka Persistence** - Event sourcing with JDBC/MySQL
-- **Akka Management** - Cluster bootstrap for Kubernetes
+- **Pekko Typed Actors** - Type-safe actor programming
+- **Pekko Cluster** - Distributed actor system
+- **Pekko Cluster Sharding** - Automatic actor distribution (uses `settlementMid` as entity ID)
+- **Pekko Persistence** - Event sourcing with JDBC/MySQL
+- **Pekko Management** - Cluster bootstrap for Kubernetes discovery
 
 ## Database Schema
 
 The following tables are automatically created:
 
-- `event_journal` - Akka persistence journal
-- `event_snapshot` - Akka persistence snapshots
+- `event_journal` - Pekko persistence journal
+- `event_snapshot` - Pekko persistence snapshots
 - `event_tag` - Event tags for projections
 - `settlement_audit_log` - Application audit trail
+- `context_mapping` - Maps contextId (bucketId) to settlementMid
 
 ## License
 
