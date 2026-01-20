@@ -1,0 +1,27 @@
+@baseUrl = http://localhost:38081
+
+### Health Check (Custom - with IP address)
+GET {{baseUrl}}/api/v1/settlements/health
+
+### Health Check (Actuator)
+GET {{baseUrl}}/actuator/health
+
+### Add Settlement Item
+POST {{baseUrl}}/api/v1/settlements/items
+Content-Type: application/json
+
+{
+  "settlementMid": 123456789,
+  "transactionDatetime": "{{$datetime iso8601}}",
+  "amount": 1500.50
+}
+
+### Trigger Settlement for Context (use settlementMid as contextId)
+POST {{baseUrl}}/api/v1/settlements/contexts/123456789/settle
+
+### Get Settlement Context State (use contextId/bucketId from list)
+GET {{baseUrl}}/api/v1/settlements/contexts/019bcca1-7e4d-7d72-b38a-1d7f55a46887
+
+### List All Contexts
+GET {{baseUrl}}/api/v1/settlements/contexts
+

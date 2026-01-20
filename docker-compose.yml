@@ -1,0 +1,28 @@
+version: '3.8'
+
+services:
+  settlement-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: settlement-service
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      MYSQL_HOST: host.docker.internal
+      MYSQL_PORT: 3306
+      MYSQL_DATABASE: settlement_db
+      MYSQL_USERNAME: root
+      MYSQL_PASSWORD: password
+      AKKA_HOST: settlement-service
+      AKKA_PORT: 2551
+      AKKA_SEED_NODES: '"akka://settlement-system@settlement-service:2551"'
+    ports:
+      - "8080:8080"
+      - "2551:2551"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s

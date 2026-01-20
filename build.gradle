@@ -1,0 +1,79 @@
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '3.2.1'
+    id 'io.spring.dependency-management' version '1.1.4'
+}
+
+group = 'com.example'
+version = '0.0.1-SNAPSHOT'
+
+java {
+    sourceCompatibility = '17'
+}
+
+configurations {
+    compileOnly {
+        extendsFrom annotationProcessor
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+ext {
+    pekkoVersion = '1.0.2'
+    pekkoManagementVersion = '1.0.0'
+    pekkoPersistenceJdbcVersion = '1.0.0'
+    scalaVersion = '2.13'
+}
+
+dependencies {
+    // Spring Boot
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+    
+    // MySQL
+    runtimeOnly 'com.mysql:mysql-connector-j'
+    
+    // Pekko (Apache 2.0 licensed fork of Akka)
+    implementation "org.apache.pekko:pekko-actor-typed_${scalaVersion}:${pekkoVersion}"
+    implementation "org.apache.pekko:pekko-cluster-typed_${scalaVersion}:${pekkoVersion}"
+    implementation "org.apache.pekko:pekko-cluster-sharding-typed_${scalaVersion}:${pekkoVersion}"
+    implementation "org.apache.pekko:pekko-persistence-typed_${scalaVersion}:${pekkoVersion}"
+    implementation "org.apache.pekko:pekko-serialization-jackson_${scalaVersion}:${pekkoVersion}"
+    
+    // Pekko Persistence JDBC (for MySQL)
+    implementation "org.apache.pekko:pekko-persistence-jdbc_${scalaVersion}:${pekkoPersistenceJdbcVersion}"
+    implementation "org.apache.pekko:pekko-persistence-query_${scalaVersion}:${pekkoVersion}"
+    
+    // Pekko Discovery
+    implementation "org.apache.pekko:pekko-discovery_${scalaVersion}:${pekkoVersion}"
+    
+    // Pekko Management for Kubernetes
+    implementation "org.apache.pekko:pekko-management_${scalaVersion}:${pekkoManagementVersion}"
+    implementation "org.apache.pekko:pekko-management-cluster-http_${scalaVersion}:${pekkoManagementVersion}"
+    implementation "org.apache.pekko:pekko-management-cluster-bootstrap_${scalaVersion}:${pekkoManagementVersion}"
+    implementation "org.apache.pekko:pekko-discovery-kubernetes-api_${scalaVersion}:${pekkoManagementVersion}"
+    
+    // UUID v7
+    implementation 'com.github.f4b6a3:uuid-creator:5.3.7'
+    
+    // Lombok
+    compileOnly 'org.projectlombok:lombok'
+    annotationProcessor 'org.projectlombok:lombok'
+    
+    // Testing
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation "org.apache.pekko:pekko-actor-testkit-typed_${scalaVersion}:${pekkoVersion}"
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}
+
+bootJar {
+    archiveFileName = 'settlement-service.jar'
+}

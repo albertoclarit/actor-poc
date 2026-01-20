@@ -1,0 +1,142 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: settlement-service
+  namespace: settlement
+  labels:
+    app: settlement-service
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: settlement-service
+  template:
+    metadata:
+      labels:
+        app: settlement-service
+        actorSystemName: settlement-system
+    spec:
+      serviceAccountName: settlement-service
+      containers:
+        - name: settlement-service
+          image: settlement-service
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8081
+              protocol: TCP
+            - name: akka-remote
+              containerPort: 2551
+              protocol: TCP
+            - name: management
+              containerPort: 8558
+              protocol: TCP
+          env:
+            - name: MYSQL_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: settlement-service-config
+                  key: MYSQL_HOST
+            - name: MYSQL_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: settlement-service-config
+                  key: MYSQL_PORT
+            - name: MYSQL_DATABASE
+              valueFrom:
+                configMapKeyRef:
+                  name: settlement-service-config
+                  key: MYSQL_DATABASE
+            - name: MYSQL_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: settlement-service-secret
+                  key: MYSQL_USERNAME
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: settlement-service-secret
+                  key: MYSQL_PASSWORD
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            - name: PEKKO_HOST
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            - name: PEKKO_PORT
+              value: "2551"
+            - name: JAVA_OPTS
+              value: "-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -Dpekko.cluster.bootstrap.contact-point-discovery.service-name=settlement-service-akka -Dpekko.cluster.bootstrap.contact-point-discovery.discovery-method=kubernetes-api -Dpekko.management.cluster.bootstrap.contact-point-discovery.pod-label-selector=app=settlement-service"
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8081
+            initialDelaySeconds: 60
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 10
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8081
+            initialDelaySeconds: 90
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 5
+          resources:
+            requests:
+              memory: "512Mi"
+              cpu: "250m"
+            limits:
+              memory: "1Gi"
+              cpu: "1000m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: settlement-service
+  namespace: settlement
+  labels:
+    app: settlement-service
+spec:
+  type: NodePort
+  ports:
+    - name: http
+      port: 8081
+      targetPort: 8081
+      nodePort: 30080
+      protocol: TCP
+  selector:
+    app: settlement-service
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: settlement-service-akka
+  namespace: settlement
+  labels:
+    app: settlement-service
+spec:
+  type: ClusterIP
+  clusterIP: None
+  ports:
+    - name: akka-remote
+      port: 2551
+      targetPort: 2551
+      protocol: TCP
+    - name: management
+      port: 8558
+      targetPort: 8558
+      protocol: TCP
+  selector:
+    app: settlement-service
